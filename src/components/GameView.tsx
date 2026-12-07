@@ -20,6 +20,7 @@ import {
 import { BoardView, type Marker } from './BoardView';
 import { PeriodicSummary, ReviewCard } from './Coach';
 import { ReviewView } from './ReviewView';
+import { IconBulb, IconFlag, IconPlus, IconTrophy, IconUndo } from './Icons';
 
 export type GameLaunchRequest =
   | { id: number; kind: 'opening'; opening: Opening; role: 'x' | 'o' | 'swap2' }
@@ -245,6 +246,11 @@ function Setup({ initial, onStart }: { initial: GameSettings; onStart: (s: GameS
   );
 }
 
+/** Karta rozpoznaného zahájení a plánu má smysl jen v úvodu partie; pak už jen zabírá místo. */
+const OPENING_CARD_PLIES = 12;
+/** Poznámky k zahájení („Začínáš křížkem…“, hodnocení SWAPu, dohrávka) zmizí pár tahů poté, co se objevily. */
+const OPENING_NOTES_PLIES = 4;
+
 export function GameView({
   launchRequest,
   active = true,
@@ -297,6 +303,10 @@ export function GameView({
     const unknown = classifyUnknownOpening(st.moves);
     return unknown ? { kind: 'unknown' as const, ...unknown } : null;
   }, [st.moves]);
+
+  // Tah, ve kterém se poznámky naposledy změnily (nová partie, hodnocení SWAPu, dohrávka pozice).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const notesSincePly = useMemo(() => st.moves.length, [st.notes]);
 
   if (showSetup) {
     return (
@@ -367,7 +377,9 @@ export function GameView({
             {status}
           </span>
           <div className="status-right">
-            {st.settings.tournamentMode && <span className="tourney-pill">🏆 Turnajový režim</span>}
+            {st.settings.tournamentMode && <span className="tourney-pill">
+                <IconTrophy /> Turnajový režim
+              </span>}
             {st.clocks && (
               <span className="clocks">
                 <span className={toMove === 1 && !st.result ? 'running' : ''}>✕ {fmtClock(st.clocks[1])}</span>
@@ -395,17 +407,20 @@ export function GameView({
         <div className="controls">
           {st.phase === 'user-turn' && !st.settings.tournamentMode && (
             <button onClick={() => controller.requestHint()} disabled={!!st.busy}>
-              💡 Rada
+              <IconBulb />
+              <span>Rada</span>
             </button>
           )}
           {(st.phase === 'user-turn' || st.phase === 'over') && st.moves.length > st.openingLength && (
             <button onClick={() => controller.undo()} disabled={!!st.busy && !st.error}>
-              ↶ Vrátit tah
+              <IconUndo />
+              <span>Vrátit</span>
             </button>
           )}
           {!st.result && st.userColor && (
             <button onClick={() => controller.resign()} disabled={!!st.busy}>
-              🏳 Vzdát
+              <IconFlag />
+              <span>Vzdát</span>
             </button>
           )}
           <button
@@ -414,7 +429,8 @@ export function GameView({
               setShowSetup(true);
             }}
           >
-            Nová partie
+            <IconPlus />
+            <span>Nová</span>
           </button>
         </div>
 
@@ -477,7 +493,7 @@ export function GameView({
 
         {st.result && (
           <div className={`result ${st.result.winner === st.userColor ? 'won' : st.result.winner === 0 ? 'draw' : 'lost'}`}>
-            <h3>{st.result.winner === st.userColor ? 'Výhra! 🎉' : st.result.winner === 0 ? 'Remíza' : 'Prohra'}</h3>
+            <h3>{st.result.winner === st.userColor ? 'Výhra' : st.result.winner === 0 ? 'Remíza' : 'Prohra'}</h3>
             <p>{st.result.reason}</p>
             {Object.keys(st.reviews).length > 0 && (
               <button className="primary" onClick={() => setShowReview(true)}>
@@ -496,12 +512,12 @@ export function GameView({
         {st.lastReview && !st.periodic && <ReviewCard review={st.lastReview} onShow={() => openReviewAt(st.lastReview!.ply)} />}
 
         {/* Rozpoznané zahájení a plán hry */}
-        {openingInfo && !st.settings.tournamentMode && st.phase !== 'choose-side' && (
+        {openingInfo && !st.settings.tournamentMode && st.phase !== 'choose-side' && st.moves.length <= OPENING_CARD_PLIES && (
           <div className="opening-card">
             {openingInfo.kind === 'known' ? (
               <>
                 <div className="opening-card-head">
-                  <strong>📖 {openingInfo.opening.name}</strong>
+                  <strong>{openingInfo.opening.name}</strong>
                   <span className={`cat-badge cat-${openingInfo.opening.category}`}>
                     {CATEGORY_LABEL[openingInfo.opening.category]}
                   </span>
@@ -521,7 +537,7 @@ export function GameView({
               </>
             ) : (
               <>
-                <strong>📖 {openingInfo.title}</strong>
+                <strong>{openingInfo.title}</strong>
                 <p className="muted" style={{ margin: '4px 0 0' }}>
                   {openingInfo.advice}
                 </p>
@@ -530,7 +546,7 @@ export function GameView({
           </div>
         )}
 
-        {st.notes.length > 0 && (
+        {st.notes.length > 0 && st.moves.length <= notesSincePly + OPENING_NOTES_PLIES && (
           <div className="notes">
             <h3>Zahájení</h3>
             {st.notes.map((n, i) => (
