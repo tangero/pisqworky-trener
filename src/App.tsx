@@ -8,16 +8,18 @@ import { SwapTrainer } from './components/SwapTrainer';
 import { Guide } from './components/Guide';
 import { About } from './components/About';
 import { HistoryView } from './components/HistoryView';
+import { IconBook, IconBulb, IconInfo, IconList, IconPlay, IconSwap } from './components/Icons';
+import type { ReactNode } from 'react';
 
 type Tab = 'play' | 'openings' | 'swap' | 'guide' | 'history' | 'about';
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'play', label: 'Hrát' },
-  { id: 'openings', label: 'Zahájení' },
-  { id: 'swap', label: 'SWAP' },
-  { id: 'guide', label: 'Jak na to' },
-  { id: 'history', label: 'Partie' },
-  { id: 'about', label: 'O webu' },
+const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
+  { id: 'play', label: 'Hrát', icon: <IconPlay /> },
+  { id: 'openings', label: 'Zahájení', icon: <IconBook /> },
+  { id: 'swap', label: 'SWAP', icon: <IconSwap /> },
+  { id: 'guide', label: 'Jak na to', icon: <IconBulb /> },
+  { id: 'history', label: 'Partie', icon: <IconList /> },
+  { id: 'about', label: 'O webu', icon: <IconInfo /> },
 ];
 
 const VALID_TABS = new Set<string>(TABS.map((t) => t.id));
@@ -93,11 +95,16 @@ export default function App() {
       <header className="top">
         <h1>
           <span className="logo" aria-hidden="true">
-            ✕○
-          </span>{' '}
-          Piškvorkový trenér
+            <svg viewBox="0 0 40 20" width="40" height="20">
+              <path className="logo-x" d="M3 3l14 14M17 3L3 17" />
+              <circle className="logo-o" cx="30" cy="10" r="7.5" />
+            </svg>
+          </span>
+          <span className="brand">
+            Piškvorkový <em>trenér</em>
+          </span>
         </h1>
-        <nav className="tabs" aria-label="Hlavní sekce">
+        <nav className="tabs main-nav" aria-label="Hlavní sekce">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -105,7 +112,8 @@ export default function App() {
               className={tab === t.id ? 'active' : ''}
               onClick={() => setTab(t.id)}
             >
-              {t.label}
+              {t.icon}
+              <span className="tab-label">{t.label}</span>
             </button>
           ))}
         </nav>
