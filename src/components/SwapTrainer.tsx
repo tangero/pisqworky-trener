@@ -129,10 +129,10 @@ export function SwapTrainer() {
       <div className="game-board">
         <div className="tabs small">
           <button className={drill === 'build' ? 'active' : ''} onClick={() => reset('build')}>
-            Postav vyvážené zahájení
+            Postav zahájení
           </button>
           <button className={drill === 'choose' ? 'active' : ''} onClick={() => reset('choose')}>
-            Vyber lepší stranu
+            Vyber stranu
           </button>
         </div>
         <div className="status-row">

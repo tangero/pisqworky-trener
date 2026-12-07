@@ -159,6 +159,21 @@ export const KIND_LABEL: Record<ThreatKind, string> = {
   none: 'žádný vzor',
 };
 
+/** Tvar ve 4. pádě („tvoří otevřenou trojku“). */
+export const KIND_ACC: Record<ThreatKind, string> = {
+  five: 'pětku',
+  openFour: 'otevřenou čtyřku',
+  doubleFour: 'dvojitou čtyřku (4×4)',
+  fourThree: 'vidličku 4×3',
+  doubleThree: 'dvojitou trojku (3×3)',
+  four: 'čtyřku',
+  openThree: 'otevřenou trojku',
+  three: 'uzavřenou trojku',
+  twoTwos: 'dvě dvojky najednou',
+  openTwo: 'otevřenou dvojku',
+  none: 'nic',
+};
+
 /** Prázdná pole do vzdálenosti 2 od nějakého kamene (jen tam má smysl hledat). */
 export function nearbyEmpty(b: Board, dist = 2): Pos[] {
   if (!b.cells.some((c) => c !== 0)) return [{ x: 7, y: 7 }];

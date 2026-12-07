@@ -3,6 +3,7 @@
 import { Board, makesFive, other, posName, samePos, type Player, type Pos } from './board';
 import {
   isDecisive,
+  KIND_ACC,
   KIND_LABEL,
   kindOf,
   kindStrength,
@@ -62,9 +63,9 @@ export function describePoint(b: Board, p: Pos, c: Player): { attack: ThreatKind
   const attack = kindOf(threatAt(b, p, c));
   const defense = kindOf(threatAt(b, p, other(c)));
   const parts: string[] = [];
-  if (attack !== 'none') parts.push(`tvoří ${KIND_LABEL[attack]}`);
+  if (attack !== 'none') parts.push(`tvoří ${KIND_ACC[attack]}`);
   if (kindStrength(defense) >= kindStrength('three'))
-    parts.push(`${parts.length ? 'a zároveň ' : ''}bere soupeři ${KIND_LABEL[defense]}`);
+    parts.push(`${parts.length ? 'a zároveň ' : ''}bere soupeři ${KIND_ACC[defense]}`);
   if (!parts.length) parts.push('připravuje pozici (staví kameny k sobě a omezuje soupeře)');
   return { attack, defense, text: parts.join(' ') };
 }
@@ -111,18 +112,26 @@ export function reviewMove(before: Board, move: Pos, anBefore: Analysis | null, 
   const bestDesc = best && !samePos(best, move) ? describePoint(before, best, me) : null;
   let headline = '';
 
-  if (won) {
+  if (ply === 0) {
+    const dist = Math.max(Math.abs(move.x - 7), Math.abs(move.y - 7));
+    grade = dist <= 1 ? 'best' : dist <= 3 ? 'good' : 'inaccuracy';
+    headline = dist <= 1 ? 'Dobrý začátek uprostřed plochy.' : 'První kámen patří spíš doprostřed.';
+    details.push('U okraje má soupeř víc místa na útok a tvoje řady narazí na kraj plochy.');
+  } else if (won) {
     headline = 'Pětka – vyhráváš!';
     grade = 'best';
   } else if (myWins.length) {
     headline = `Měl jsi pětku na ${names(myWins)}!`;
     details.push('Vždycky nejdřív zkontroluj, jestli nemůžeš sám vyhrát – teprve potom se bráníš.');
     grade = 'blunder';
+  } else if (oppWins.length >= 2) {
+    headline = `Partie už byla ztracená: soupeř měl dvě vítězná pole (${names(oppWins)}).`;
+    details.push('Dvě vítězná pole nejde zablokovat najednou. Chyba přišla dřív – najdi v rozboru tahy označené ?? nebo ?.');
+    grade = 'unknown';
   } else if (oppWins.length && !oppWins.some((p) => samePos(p, move))) {
     headline = `Soupeř měl čtyřku – musel jsi zablokovat ${names(oppWins)}.`;
     details.push('Když má soupeř čtyři v řadě s volným koncem, jediný tah, který nevede k prohře, je zablokovat ho.');
-    if (oppWins.length >= 2) details.push('Tady měl soupeř dokonce dvě vítězná pole – prohra už byla nevyhnutelná o tah dřív.');
-    grade = oppWins.length >= 2 ? grade : 'blunder';
+    grade = 'blunder';
   } else if (oppWins.length) {
     headline = 'Správně jsi zablokoval čtyřku.';
     if (grade !== 'best' && loss < 0.18) grade = 'forced';
@@ -154,7 +163,7 @@ export function reviewMove(before: Board, move: Pos, anBefore: Analysis | null, 
   }
 
   // Doporučení enginu, když tah nebyl nejlepší
-  if (!won && rated && best && !samePos(best, move) && grade !== 'forced') {
+  if (!won && ply > 0 && rated && best && !samePos(best, move) && grade !== 'forced' && grade !== 'unknown') {
     const lossTxt = rated && loss >= 0.02 ? ` (šance na výhru by byla ${pct(winBefore)} místo ${pct(winAfter as number)})` : '';
     if (grade === 'excellent' || grade === 'good') {
       details.push(`Engine by zahrál ${posName(best)}, ale tvůj tah je skoro stejně dobrý.`);
@@ -163,7 +172,7 @@ export function reviewMove(before: Board, move: Pos, anBefore: Analysis | null, 
       if (bestPv.length > 1) details.push(`Možné pokračování: ${bestPv.slice(0, 5).map(posName).join(' → ')}.`);
     }
   }
-  if (top && Math.abs(top.eval) >= MATE_THRESHOLD && top.eval > 0 && !won && grade !== 'best') {
+  if (top && top.eval >= MATE_THRESHOLD && !won && grade !== 'best' && grade !== 'unknown') {
     details.push('Pozor: z pozice před tahem existovala vynucená výhra.');
   }
 
@@ -193,7 +202,7 @@ export function hintFor(b: Board, an: Analysis | null): { pos: Pos | null; text:
   if (oppWins.length) return { pos: oppWins[0], text: `Soupeř hrozí pětkou – blokuj ${names(oppWins)}.` };
   const myDecisive = pointsWithKind(b, me, 'fourThree').filter((x) => isDecisive(x.kind));
   if (myDecisive.length)
-    return { pos: myDecisive[0].pos, text: `Na ${posName(myDecisive[0].pos)} můžeš udělat ${KIND_LABEL[myDecisive[0].kind]}.` };
+    return { pos: myDecisive[0].pos, text: `Na ${posName(myDecisive[0].pos)} můžeš udělat ${KIND_ACC[myDecisive[0].kind]}.` };
   const oppOpenFour = pointsWithKind(b, opp, 'openFour').filter((x) => x.kind === 'openFour');
   const best = an?.candidates[0];
   if (oppOpenFour.length) {

@@ -81,6 +81,10 @@ select {
   background: var(--card);
   min-height: 40px;
   max-width: 100%;
+  text-overflow: ellipsis;
+}
+.setup > fieldset > select {
+  width: 100%;
 }
 .muted {
   color: var(--muted);
@@ -115,9 +119,8 @@ select {
 }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
   max-width: 100%;
 }
 .tabs button {
@@ -507,6 +510,7 @@ select {
 }
 fieldset {
   border: none;
+  min-width: 0;
   padding: 0;
   margin: 0 0 14px;
   display: flex;
