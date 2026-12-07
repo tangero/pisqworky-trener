@@ -22,8 +22,8 @@ describe('parseAnalysis na skutečném výstupu Rapfi', () => {
       expect(c.winrate).toBeLessThan(1);
       expect(c.pv[0]).toEqual(c.move);
     }
-    // seřazeno od nejlepšího
-    expect(a.candidates[0].eval).toBeGreaterThanOrEqual(a.candidates[2].eval);
+    // na prvním místě je finální tah enginu
+    expect(a.candidates[0].move).toEqual(a.best);
   });
   it('prohraná pozice: kolečko musí blokovat otevřenou trojku (G8 nebo K8) a stejně prohrává', () => {
     const a = parseAnalysis(mate as string[]);
@@ -34,5 +34,18 @@ describe('parseAnalysis na skutečném výstupu Rapfi', () => {
   });
   it('chyba enginu bez výsledku vyhodí výjimku', () => {
     expect(() => parseAnalysis(['ERROR Board is not empty.'])).toThrow();
+  });
+});
+
+describe('parseAnalysis: finální tah enginu', () => {
+  it('má přednost před dílčím výsledkem s vyšším hodnocením', () => {
+    const lines = [
+      'INFO PV 0', 'INFO NUMPV 2', 'INFO DEPTH 8', 'INFO EVAL -300', 'INFO WINRATE 0.16', 'INFO BESTLINE 8,6', 'INFO PV DONE',
+      'INFO PV 1', 'INFO NUMPV 2', 'INFO DEPTH 6', 'INFO EVAL -100', 'INFO WINRATE 0.24', 'INFO BESTLINE 5,4', 'INFO PV DONE',
+      '8,6',
+    ];
+    const a = parseAnalysis(lines);
+    expect(a.best).toEqual({ x: 8, y: 6 });
+    expect(a.candidates[0].move).toEqual({ x: 8, y: 6 });
   });
 });

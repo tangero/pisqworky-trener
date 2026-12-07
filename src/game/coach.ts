@@ -200,11 +200,14 @@ export function hintFor(b: Board, an: Analysis | null): { pos: Pos | null; text:
   if (myWins.length) return { pos: myWins[0], text: `Máš pětku na ${posName(myWins[0])}!` };
   const oppWins = winningPoints(b, opp);
   if (oppWins.length) return { pos: oppWins[0], text: `Soupeř hrozí pětkou – blokuj ${names(oppWins)}.` };
-  const myDecisive = pointsWithKind(b, me, 'fourThree').filter((x) => isDecisive(x.kind));
+  const best = an?.candidates[0];
+  // Vzor bez výpočtu nevidí protiútok (soupeřův blok může udělat čtyřku): když engine počítal, rozhoduje jeho tah.
+  const myDecisive = pointsWithKind(b, me, 'fourThree').filter(
+    (x) => isDecisive(x.kind) && (!best || samePos(x.pos, best.move)),
+  );
   if (myDecisive.length)
     return { pos: myDecisive[0].pos, text: `Na ${posName(myDecisive[0].pos)} můžeš udělat ${KIND_ACC[myDecisive[0].kind]}.` };
   const oppOpenFour = pointsWithKind(b, opp, 'openFour').filter((x) => x.kind === 'openFour');
-  const best = an?.candidates[0];
   if (oppOpenFour.length) {
     const t = `Soupeř má otevřenou trojku (hrozí otevřená čtyřka na ${names(oppOpenFour.map((x) => x.pos))}).`;
     return { pos: best?.move ?? oppOpenFour[0].pos, text: best ? `${t} Engine doporučuje ${posName(best.move)}.` : t };

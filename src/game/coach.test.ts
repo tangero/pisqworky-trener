@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Board, type Pos } from './board';
-import { reviewMove } from './coach';
+import { hintFor, reviewMove } from './coach';
 import type { Analysis } from '../engine/rapfi';
 
 const P = (x: number, y: number): Pos => ({ x, y });
@@ -54,5 +54,12 @@ describe('reviewMove', () => {
     const r = reviewMove(b, P(6, 8), an([[P(8, 6), 0.6], [P(6, 8), 0.58]]), an([[P(1, 1), 0.9]]));
     expect(r.winAfter).toBeCloseTo(0.58);
     expect(r.grade).toBe('excellent');
+  });
+
+  it('rada se drží tahu enginu, když vzor ukazuje jinam', () => {
+    // X má na 9,7 vidličku podle vzoru; engine ale doporučuje jiný tah
+    const b = game([7, 7], [0, 0], [8, 7], [0, 14], [7, 8], [14, 0], [7, 9], [14, 14], [9, 9], [1, 13]);
+    const h = hintFor(b, an([[P(4, 4), 0.95]]));
+    expect(h.pos).toEqual(P(4, 4));
   });
 });

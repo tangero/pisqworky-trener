@@ -290,8 +290,11 @@ export function parseAnalysis(lines: string[]): Analysis {
   }
   if (errors.length && !byPv.size) throw new Error(`Engine: ${errors.join('; ')}`);
   const candidates = [...byPv.entries()].sort((a, b) => a[0] - b[0]).map(([, c]) => c);
-  // pojistka: seřadit podle hodnocení (MultiPV je obvykle už seřazené)
-  candidates.sort((a, b) => b.eval - a.eval);
+  // Finální odpověď enginu má přednost před dílčími výsledky: jeho tah dej na první místo.
+  if (best) {
+    const i = candidates.findIndex((c) => c.move.x === best!.x && c.move.y === best!.y);
+    if (i > 0) candidates.unshift(...candidates.splice(i, 1));
+  }
   if (!best && candidates[0]) best = candidates[0].move;
   return { candidates, best };
 }

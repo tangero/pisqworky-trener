@@ -307,6 +307,7 @@ export class MatchController {
   }
 
   private playEngine(p: Pos) {
+    this.tick(); // dosavadní čas připsat ještě straně, která táhla
     const moves = [...this.state.moves, p];
     this.set({ moves });
     this.checkEnd();
@@ -347,6 +348,7 @@ export class MatchController {
   }
 
   private async userMove(p: Pos) {
+    this.tick(); // dosavadní čas připsat ještě hráči
     const gen = this.gen;
     const st = this.state;
     const before = this.board();
@@ -450,7 +452,7 @@ export class MatchController {
     if (!removedUser) return;
     this.gen++;
     const reviews = Object.fromEntries(Object.entries(st.reviews).filter(([k]) => Number(k) < moves.length));
-    this.set({ moves, reviews, result: null, lastReview: null, hint: null, busy: null, error: null, undos: st.undos + 1 });
+    this.set({ moves, reviews, result: null, lastReview: null, periodic: null, hint: null, busy: null, error: null, undos: st.undos + 1 });
     if (b.toMove === st.userColor) this.startUserTurn();
     else this.engineTurn();
   }
@@ -475,6 +477,7 @@ export class MatchController {
   }
 
   private tick() {
+    if (!this.clockTimer) return;
     const st = this.state;
     const now = Date.now();
     const dt = now - this.clockLast;
