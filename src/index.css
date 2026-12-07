@@ -716,6 +716,7 @@ input[type='radio'],
 input[type='checkbox'] {
   width: 20px;
   height: 20px;
+  flex: none;
   accent-color: var(--accent);
 }
 
