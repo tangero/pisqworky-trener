@@ -73,6 +73,8 @@ export default function App() {
   }, [simd]);
   useEffect(() => {
     history.replaceState(null, '', `#${tab}`);
+    // nová sekce začíná nahoře (na mobilu se přepíná ze spodní lišty, často z konce dlouhé stránky)
+    window.scrollTo(0, 0);
     const current = TABS.find((t) => t.id === tab);
     document.title = current ? `${current.label} | Piškvorkový trenér` : 'Piškvorkový trenér';
   }, [tab]);

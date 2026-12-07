@@ -248,7 +248,7 @@ function Setup({ initial, onStart }: { initial: GameSettings; onStart: (s: GameS
 
 /** Karta rozpoznaného zahájení a plánu má smysl jen v úvodu partie; pak už jen zabírá místo. */
 const OPENING_CARD_PLIES = 12;
-/** Úvodní poznámky k zahájení („Začínáš křížkem…“, hodnocení SWAPu) zmizí pár tahů po zahájení. */
+/** Poznámky k zahájení („Začínáš křížkem…“, hodnocení SWAPu, dohrávka) zmizí pár tahů poté, co se objevily. */
 const OPENING_NOTES_PLIES = 4;
 
 export function GameView({
@@ -303,6 +303,10 @@ export function GameView({
     const unknown = classifyUnknownOpening(st.moves);
     return unknown ? { kind: 'unknown' as const, ...unknown } : null;
   }, [st.moves]);
+
+  // Tah, ve kterém se poznámky naposledy změnily (nová partie, hodnocení SWAPu, dohrávka pozice).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const notesSincePly = useMemo(() => st.moves.length, [st.notes]);
 
   if (showSetup) {
     return (
@@ -542,7 +546,7 @@ export function GameView({
           </div>
         )}
 
-        {st.notes.length > 0 && st.moves.length <= st.openingLength + OPENING_NOTES_PLIES && (
+        {st.notes.length > 0 && st.moves.length <= notesSincePly + OPENING_NOTES_PLIES && (
           <div className="notes">
             <h3>Zahájení</h3>
             {st.notes.map((n, i) => (
