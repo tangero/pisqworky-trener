@@ -2,6 +2,7 @@ import type { Player } from './board';
 
 export type OpeningRule = 'free' | 'swap1' | 'swap2';
 export type Opener = 'user' | 'engine';
+export type ThreatRadarMode = 'off' | 'threats' | 'all';
 
 export interface GameSettings {
   opening: OpeningRule;
@@ -18,6 +19,12 @@ export interface GameSettings {
   clockMin: number;
   /** Tah potvrzovat druhým ťuknutím (proti překliknutí na mobilu). */
   confirmMoves: boolean;
+  /** Zobrazovat živý ukazatel šance na výhru (eval bar) nad deskou. */
+  showEvalBar: boolean;
+  /** Taktický radar na desce: vypnuto / aktivní hrozby / hrozby + vidličky. */
+  threatRadar: ThreatRadarMode;
+  /** Turnajový režim: vypne rady, eval bar, radar i živého trenéra (rozbor zůstává po partii). */
+  tournamentMode: boolean;
 }
 
 export const STRENGTH_LEVELS: { value: number; label: string; note: string }[] = [
@@ -33,12 +40,15 @@ const isCoarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coar
 export const DEFAULT_SETTINGS: GameSettings = {
   opening: 'swap1',
   opener: 'user',
-  strength: 8,
+  strength: 25,
   liveCoach: true,
   reviewEvery: 5,
   thinkMs: 1000,
   clockMin: 0,
   confirmMoves: isCoarse,
+  showEvalBar: true,
+  threatRadar: 'threats',
+  tournamentMode: false,
 };
 
 const KEY = 'pisqworky-trener:settings';

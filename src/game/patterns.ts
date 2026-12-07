@@ -205,4 +205,121 @@ export function pointsWithKind(b: Board, c: Player, atLeast: ThreatKind): { pos:
   return out.sort((a, b2) => kindStrength(b2.kind) - kindStrength(a.kind));
 }
 
+export interface ThreatLine {
+  player: Player;
+  kind: 'four' | 'openThree';
+  from: Pos;
+  to: Pos;
+  /** Klíčová prázdná pole: vítězná pole pro čtyřku, blokovací / prodlužovací pole pro otevřenou trojku. */
+  keyPoints: Pos[];
+}
+
+export interface ForkPoint {
+  player: Player;
+  pos: Pos;
+  kind: 'doubleFour' | 'fourThree' | 'doubleThree';
+}
+
+export interface BoardThreats {
+  lines: ThreatLine[];
+  forks: ForkPoint[];
+}
+
+/** Sesbírá souvislé kameny barvy `c` v okolí pole `p` ve směru `(dx, dy)` (bez `p` samotného). */
+function contiguousStonesAround(b: Board, p: Pos, c: Player, dx: number, dy: number): Pos[] {
+  const neg: Pos[] = [];
+  for (let k = 1; b.get(p.x - dx * k, p.y - dy * k) === c; k++) neg.push({ x: p.x - dx * k, y: p.y - dy * k });
+  neg.reverse();
+  const pos: Pos[] = [];
+  for (let k = 1; b.get(p.x + dx * k, p.y + dy * k) === c; k++) pos.push({ x: p.x + dx * k, y: p.y + dy * k });
+  return [...neg, ...pos];
+}
+
+/**
+ * Analyzuje aktivní hrozby na desce pro vizuální „Taktický radar“:
+ * - hotové čtyřky (včetně otevřených a s mezerou) a jejich vítězná pole,
+ * - hotové otevřené trojky (včetně s mezerou) a jejich kritická pole,
+ * - klíčové průsečíky vidliček (4×4, 4×3, 3×3).
+ * Plně respektuje pravidlo přesně pěti (šestice se nepočítá).
+ */
+export function analyzeBoardThreats(b: Board): BoardThreats {
+  if (b.moves.length < 3 && !b.cells.some((v) => v !== 0)) return { lines: [], forks: [] };
+  const lines: ThreatLine[] = [];
+  const forks: ForkPoint[] = [];
+  const near1 = nearbyEmpty(b, 1);
+  const near2 = nearbyEmpty(b, 2);
+
+  for (const player of [1, 2] as const) {
+    for (let dirIdx = 0; dirIdx < DIRS.length; dirIdx++) {
+      const [dx, dy] = DIRS[dirIdx];
+      const fourMap = new Map<string, { stones: Pos[]; keyPoints: Pos[] }>();
+      const fourStoneKeys = new Set<string>();
+
+      // 1. Hotové čtyřky: prázdná pole sousedící s kameny, kde položení dá přesně 5
+      for (const w of near1) {
+        const isFive = withStone(b, w, player, () => runLength(b, w, player, dx, dy) === 5);
+        if (!isFive) continue;
+        const stones = contiguousStonesAround(b, w, player, dx, dy);
+        if (stones.length < 4) continue;
+        const key = stones.map((s) => `${s.x},${s.y}`).join('|');
+        const entry = fourMap.get(key) ?? { stones, keyPoints: [] };
+        if (!entry.keyPoints.some((q) => q.x === w.x && q.y === w.y)) entry.keyPoints.push(w);
+        fourMap.set(key, entry);
+        for (const s of stones) fourStoneKeys.add(`${s.x},${s.y}`);
+      }
+
+      for (const { stones, keyPoints } of fourMap.values()) {
+        lines.push({
+          player,
+          kind: 'four',
+          from: stones[0],
+          to: stones[stones.length - 1],
+          keyPoints,
+        });
+      }
+
+      // 2. Hotové otevřené trojky: prázdné pole, kde položení vytvoří otevřenou čtyřku
+      const threeMap = new Map<string, { stones: Pos[]; keyPoints: Pos[] }>();
+      for (const e of near1) {
+        const makesOpenFour = withStone(b, e, player, () => {
+          if (runLength(b, e, player, dx, dy) === 5) return false;
+          return winPointsInDir(b, e, player, dx, dy) >= 2;
+        });
+        if (!makesOpenFour) continue;
+        const stones = contiguousStonesAround(b, e, player, dx, dy);
+        if (stones.length < 3) continue;
+        // Nepřekrývat kameny, které už tvoří čtyřku ve stejném směru
+        if (stones.some((s) => fourStoneKeys.has(`${s.x},${s.y}`))) continue;
+        const key = stones.map((s) => `${s.x},${s.y}`).join('|');
+        const entry = threeMap.get(key) ?? { stones, keyPoints: [] };
+        if (!entry.keyPoints.some((q) => q.x === e.x && q.y === e.y)) entry.keyPoints.push(e);
+        threeMap.set(key, entry);
+      }
+
+      for (const { stones, keyPoints } of threeMap.values()) {
+        lines.push({
+          player,
+          kind: 'openThree',
+          from: stones[0],
+          to: stones[stones.length - 1],
+          keyPoints,
+        });
+      }
+    }
+
+    // 3. Průsečíky vidliček (4×4, 4×3, 3×3)
+    const playerForks: ForkPoint[] = [];
+    for (const p of near2) {
+      const k = kindOf(threatAt(b, p, player));
+      if (k === 'doubleFour' || k === 'fourThree' || k === 'doubleThree') {
+        playerForks.push({ player, pos: p, kind: k });
+      }
+    }
+    playerForks.sort((a, b2) => kindStrength(b2.kind) - kindStrength(a.kind));
+    forks.push(...playerForks.slice(0, 4));
+  }
+
+  return { lines, forks };
+}
+
 export { other };

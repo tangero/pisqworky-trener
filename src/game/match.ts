@@ -2,7 +2,8 @@
 
 import { Board, other, playerName, posName, SIZE, winningLine, type Player, type Pos } from './board';
 import { hintFor, openingVerdict, reviewMove, type Grade, type MoveReview } from './coach';
-import { saveGame, type GameSettings } from './settings';
+import { pickTournamentOpening } from './openings';
+import { saveGame, saveSettings, type GameSettings } from './settings';
 import { engine, type Analysis } from '../engine/rapfi';
 
 export type Phase =
@@ -40,6 +41,8 @@ export interface MatchState {
   result: MatchResult | null;
   error: string | null;
   clocks: Record<Player, number> | null;
+  /** Aktuální šance křížku ✕ (0..1) pro živý eval bar. */
+  liveXWinrate: number | null;
 }
 
 function emptyState(settings: GameSettings): MatchState {
@@ -62,6 +65,7 @@ function emptyState(settings: GameSettings): MatchState {
     result: null,
     error: null,
     clocks: null,
+    liveXWinrate: null,
   };
 }
 
@@ -130,6 +134,21 @@ export class MatchController {
     this.set({ busy: null, error: String(e instanceof Error ? e.message : e) });
   }
 
+  /** Přepnutí vizuálních pomůcek během partie (radar, eval bar). */
+  updateVisuals(patch: Partial<Pick<GameSettings, 'threatRadar' | 'showEvalBar'>>) {
+    const settings = { ...this.state.settings, ...patch };
+    saveSettings(settings);
+    this.set({ settings });
+  }
+
+  /** Uloží živou šanci křížku ✕ z rozboru pozice (pokud pozice stále odpovídá). */
+  private recordEval(movesLen: number, an: Analysis | null) {
+    const wr = an?.candidates[0]?.winrate;
+    if (wr === undefined || this.state.moves.length !== movesLen) return;
+    const toMove: Player = movesLen % 2 === 0 ? 1 : 2;
+    this.set({ liveXWinrate: toMove === 1 ? wr : 1 - wr });
+  }
+
   // ---------------------------------------------------------------- nová hra
 
   newGame(settings: GameSettings) {
@@ -141,11 +160,10 @@ export class MatchController {
     const s = emptyState(settings);
     if (settings.clockMin > 0) s.clocks = { 1: settings.clockMin * 60000, 2: settings.clockMin * 60000 };
     this.state = s;
-    const gen = this.gen;
 
     if (settings.opening === 'free') {
       if (settings.opener === 'user') {
-        this.set({ userColor: 1, openingLength: 0, notes: ['Začínáš křížkem. Dobrý první tah je uprostřed plochy.'] });
+        this.set({ userColor: 1, openingLength: 0, notes: ['Začínáš křížkem. Dobrý první tah je uprostřed plochy (H8).'] });
         this.startUserTurn();
       } else {
         this.set({ userColor: 2, openingLength: 0 });
@@ -159,32 +177,81 @@ export class MatchController {
       this.set({
         phase: 'place-opening',
         placeTarget: 3,
-        notes: ['Zahajuješ ty: polož tři kameny – křížek, kolečko, křížek. Snaž se, aby pozice byla vyrovnaná, protože soupeř si pak vybere stranu.'],
+        notes: [
+          'Zahajuješ ty: polož tři kameny – křížek, kolečko, křížek. Snaž se, aby pozice byla vyrovnaná (~50 %), protože soupeř si pak vybere stranu.',
+        ],
       });
       return;
     }
 
-    this.set({ busy: 'Počítač staví zahájení…' });
-    engine
-      .openingThree()
-      .then((three) => {
-        if (gen !== this.gen) return;
-        const b = new Board();
-        const stones = three && three.every((p) => b.isEmpty(p)) ? three : fallbackOpening();
-        this.set({
-          moves: stones,
-          openingLength: 3,
-          busy: null,
-          phase: 'choose-side',
-          canPutTwo: settings.opening === 'swap2',
-          notes: [
-            settings.opening === 'swap2'
-              ? 'Počítač položil tři kameny. Vyber si stranu, nebo přidej kolečko a křížek – pak bude vybírat počítač.'
-              : 'Počítač položil tři kameny. Vyber si, za koho budeš hrát. Na tahu je pak kolečko.',
-          ],
-        });
-      })
-      .catch((e) => this.fail(gen, e));
+    // Počítač staví vyvážené turnajové zahájení kolem středu H8 v náhodné D4 orientaci
+    const picked = pickTournamentOpening();
+    this.set({
+      moves: picked.stones,
+      openingLength: 3,
+      busy: null,
+      phase: 'choose-side',
+      canPutTwo: settings.opening === 'swap2',
+      liveXWinrate: picked.opening.xWinrate,
+      notes: [
+        settings.opening === 'swap2'
+          ? `Počítač postavil zahájení „${picked.opening.name}“. Vyber si stranu, nebo přidej kolečko a křížek – pak bude vybírat počítač.`
+          : `Počítač postavil zahájení „${picked.opening.name}“. Vyber si, za koho budeš hrát. Na tahu je pak kolečko.`,
+      ],
+    });
+  }
+
+  /** Spustí tréninkovou partii přímo z vybraného zahájení z knihovny. */
+  startFromOpening(settings: GameSettings, stones: Pos[], role: 'x' | 'o' | 'swap2', openingName?: string) {
+    this.gen++;
+    this.stopClock();
+    this.analyses.clear();
+    this.reviewedSincePeriodic = 0;
+    this.gameId = `${Date.now()}`;
+    const s = emptyState(settings);
+    if (settings.clockMin > 0) s.clocks = { 1: settings.clockMin * 60000, 2: settings.clockMin * 60000 };
+    this.state = s;
+
+    const label = openingName ? `„${openingName}“` : 'z knihovny';
+    if (role === 'swap2') {
+      this.set({
+        moves: [...stones],
+        openingLength: stones.length,
+        phase: 'choose-side',
+        canPutTwo: true,
+        notes: [`Trénink zahájení ${label} (SWAP 2). Vyber si stranu, nebo přidej dva kameny.`],
+      });
+      return;
+    }
+
+    const userColor: Player = role === 'x' ? 1 : 2;
+    this.set({
+      moves: [...stones],
+      openingLength: stones.length,
+      userColor,
+      notes: [`Trénuješ zahájení ${label} za ${playerName(userColor)}.`],
+    });
+    this.afterOpening();
+  }
+
+  /** Naváže na libovolnou rozehranou pozici (např. dohrávka z historie partií). */
+  resumeFromPosition(settings: GameSettings, moves: Pos[], userColor: Player) {
+    this.gen++;
+    this.stopClock();
+    this.analyses.clear();
+    this.reviewedSincePeriodic = 0;
+    this.gameId = `${Date.now()}`;
+    const s = emptyState(settings);
+    if (settings.clockMin > 0) s.clocks = { 1: settings.clockMin * 60000, 2: settings.clockMin * 60000 };
+    this.state = s;
+    this.set({
+      moves: [...moves],
+      openingLength: Math.min(moves.length, 3),
+      userColor,
+      notes: [`Dohrávka pozice od ${moves.length}. tahu za ${playerName(userColor)}.`],
+    });
+    if (this.checkEnd()) return;
+    this.afterOpening();
   }
 
   // ---------------------------------------------------------------- vstup od hráče
@@ -214,6 +281,7 @@ export class MatchController {
         const an = await this.analysis(moves, 1);
         if (gen !== this.gen) return;
         const wrO = an?.candidates[0]?.winrate ?? 0.5;
+        this.set({ liveXWinrate: 1 - wrO });
         const verdict = openingVerdict(wrO);
         notes.push(verdict.text);
         if (verdict.balance < 0.84) {
@@ -300,10 +368,14 @@ export class MatchController {
 
   private startUserTurn() {
     if (this.state.result) return;
+    const gen = this.gen;
+    const len = this.state.moves.length;
     this.set({ phase: 'user-turn', hint: null });
     this.startClock();
     // rozbor pozice počítáme na pozadí, zatímco hráč přemýšlí
-    void this.analysis(this.state.moves, 3);
+    void this.analysis(this.state.moves, 3).then((an) => {
+      if (gen === this.gen) this.recordEval(len, an);
+    });
   }
 
   private playEngine(p: Pos) {
@@ -363,18 +435,20 @@ export class MatchController {
       const ended = !!endRes;
       const anAfter = ended ? null : await this.analysis(moves, 1);
       if (gen !== this.gen) return;
+      if (anAfter) this.recordEval(moves.length, anAfter);
       const review = reviewMove(before, p, anBefore, anAfter);
       const reviews = { ...this.state.reviews, [ply]: review };
       this.reviewedSincePeriodic++;
       let periodic = this.state.periodic;
-      const every = st.settings.reviewEvery;
+      const every = st.settings.tournamentMode ? 0 : st.settings.reviewEvery;
       if (every > 0 && this.reviewedSincePeriodic >= every && !ended) {
         this.reviewedSincePeriodic = 0;
         periodic = Object.values(reviews)
           .sort((a, b) => a.ply - b.ply)
           .slice(-every);
       }
-      this.set({ reviews, lastReview: st.settings.liveCoach || ended ? review : null, periodic });
+      const showLive = !st.settings.tournamentMode && st.settings.liveCoach;
+      this.set({ reviews, lastReview: showLive || ended ? review : null, periodic });
       if (endRes) {
         this.finish(endRes);
         return;
@@ -416,7 +490,7 @@ export class MatchController {
 
   async requestHint() {
     const st = this.state;
-    if (st.phase !== 'user-turn') return;
+    if (st.phase !== 'user-turn' || st.settings.tournamentMode) return;
     const gen = this.gen;
     this.set({ busy: 'Hledám radu…' });
     const an = await this.analysis(st.moves, 3);

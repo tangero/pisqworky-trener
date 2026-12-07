@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Board, makesFive, winningLine, type Pos } from './board';
-import { kindOf, threatAt, winningPoints } from './patterns';
+import { analyzeBoardThreats, kindOf, threatAt, winningPoints } from './patterns';
 
 /** Postaví desku z kamenů X a O (pořadí tahů se doplní pasem do prázdného rohu není potřeba – kameny klademe přímo). */
 function boardWith(xs: [number, number][], os: [number, number][]): Board {
@@ -63,5 +63,39 @@ describe('rozpoznání vzorů', () => {
     // X X X X _ X → doplnění na 7,7 dá šest
     const b = boardWith([[3, 7], [4, 7], [5, 7], [6, 7], [8, 7]], [[2, 7]]);
     expect(winningPoints(b, 1).some((p) => p.x === 7 && p.y === 7)).toBe(false);
+  });
+});
+
+describe('analyzeBoardThreats (taktický radar)', () => {
+  it('najde otevřenou čtyřku s oběma vítěznými poli', () => {
+    const b = boardWith([[5, 7], [6, 7], [7, 7], [8, 7]], []);
+    const res = analyzeBoardThreats(b);
+    expect(res.lines).toHaveLength(1);
+    expect(res.lines[0].kind).toBe('four');
+    expect(res.lines[0].keyPoints.map((p) => `${p.x},${p.y}`).sort()).toEqual(['4,7', '9,7']);
+  });
+
+  it('najde otevřenou trojku a nepočítá uzavřenou trojku', () => {
+    const b = boardWith([[6, 7], [7, 7], [8, 7]], [[6, 9], [7, 9], [8, 9]]);
+    // Zablokujeme jednu stranu kolečka na (5,9) -> kolečko má jen uzavřenou trojku
+    b.cells[9 * 15 + 5] = 1;
+    const res = analyzeBoardThreats(b);
+    const xOpen3 = res.lines.filter((l) => l.player === 1 && l.kind === 'openThree');
+    const oOpen3 = res.lines.filter((l) => l.player === 2 && l.kind === 'openThree');
+    expect(xOpen3).toHaveLength(1);
+    expect(xOpen3[0].keyPoints.map((p) => `${p.x},${p.y}`).sort()).toEqual(['5,7', '9,7']);
+    expect(oOpen3).toHaveLength(0);
+  });
+
+  it('najde průsečík vidličky 4×3', () => {
+    const b = boardWith([[4, 7], [5, 7], [6, 7], [7, 5], [7, 6]], [[3, 7]]);
+    const res = analyzeBoardThreats(b);
+    expect(res.forks.some((f) => f.player === 1 && f.kind === 'fourThree' && f.pos.x === 7 && f.pos.y === 7)).toBe(true);
+  });
+
+  it('ignoruje overline (6 v řadě není hrozba čtyřky)', () => {
+    const b = boardWith([[3, 7], [4, 7], [5, 7], [6, 7], [8, 7]], [[2, 7]]);
+    const res = analyzeBoardThreats(b);
+    expect(res.lines.filter((l) => l.kind === 'four')).toHaveLength(0);
   });
 });
