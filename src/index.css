@@ -14,7 +14,7 @@
   --accent-soft: #e2efe9;
   --line: #e4dccb;
   --shadow: 0 1px 2px rgba(84, 66, 28, 0.06), 0 8px 24px -12px rgba(84, 66, 28, 0.18);
-  --font-display: 'Bricolage Grotesque', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Lexend', system-ui, sans-serif;
   --best: #1f8a4c;
   --good: #3a9a63;
   --inacc: #b87a0a;
@@ -24,7 +24,7 @@
   --target-size: 36px;
   --scrollbar-thumb: #8a8272;
   --scrollbar-track: #e8e2d4;
-  font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Lexend', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   color: var(--ink);
   background: var(--bg);
   line-height: 1.55;
@@ -1736,12 +1736,42 @@ h2 {
   box-shadow: 0 1px 2px rgba(84, 66, 28, 0.06);
 }
 @media (max-width: 480px) {
-  .controls button {
-    flex-direction: column;
-    gap: 2px;
-    padding: 0.4rem 0.2rem;
-    font-size: 0.8rem;
+  .controls {
+    gap: 6px;
   }
+  .controls button {
+    gap: 4px;
+    padding: 0.35rem 0.2rem;
+    font-size: 0.86rem;
+  }
+  .controls .icon {
+    width: 17px;
+    height: 17px;
+  }
+  /* vizuální přepínače v jednom řádku, ať rada trenéra zůstane na první obrazovce */
+  .visual-strip {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .radar-toggle {
+    padding: 2px 3px;
+    gap: 0;
+  }
+  .radar-toggle > .muted {
+    display: none;
+  }
+  .radar-toggle button,
+  .mini-toggle {
+    min-height: 30px;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+}
+/* souřadnice desky systémovým písmem s rovnou nulou */
+.board text {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 .visual-strip {
   max-width: 600px;
